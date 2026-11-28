@@ -133,7 +133,7 @@ export function AskAiAboutProduct({ product }: { product: HardwareProduct }) {
         <button
           type="submit"
           disabled={pending || !input.trim()}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-border-strong bg-accent text-[#04070d] transition-opacity disabled:opacity-40"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-border-strong bg-accent text-on-accent transition-opacity disabled:opacity-40"
           aria-label="Ask"
         >
           <ArrowRight className="h-4 w-4" />

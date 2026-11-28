@@ -101,7 +101,7 @@ export function QuestionStep({
                   isSelected ? "border-accent bg-accent" : "border-border-strong",
                 )}
               >
-                {isSelected && <Check className="h-3 w-3 animate-pop-in text-[#04070d]" strokeWidth={3} />}
+                {isSelected && <Check className="h-3 w-3 animate-pop-in text-on-accent" strokeWidth={3} />}
               </span>
               <span>
                 <span className="block text-[14px] font-medium text-text">{option.label}</span>

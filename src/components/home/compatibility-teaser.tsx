@@ -9,7 +9,7 @@ const chain = ["cpu", "motherboard", "ram", "gpu", "psu"];
 
 export function CompatibilityTeaser() {
   return (
-    <section className="relative divider-fade-top py-28 md:py-40">
+    <section className="relative divider-fade-top py-20 md:py-28">
       <div className="container-page grid gap-16 lg:grid-cols-[1fr_0.85fr] lg:items-center lg:gap-20">
         <Reveal className="order-2 lg:order-1">
           <div>

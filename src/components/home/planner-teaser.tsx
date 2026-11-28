@@ -12,7 +12,7 @@ const featured = goals.filter((g) =>
 
 export function PlannerTeaser() {
   return (
-    <section className="relative divider-fade-top py-28 md:py-40">
+    <section className="relative divider-fade-top py-20 md:py-28">
       <div className="container-page grid gap-14 lg:grid-cols-[0.85fr_1.15fr] lg:items-center lg:gap-16">
         <Reveal>
           <div>

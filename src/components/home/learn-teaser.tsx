@@ -14,7 +14,7 @@ export function LearnTeaser() {
     .filter((t): t is NonNullable<typeof t> => Boolean(t));
 
   return (
-    <section className="relative divider-fade-top py-28 md:py-40">
+    <section className="relative divider-fade-top py-20 md:py-28">
       <div className="container-page grid gap-14 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20">
         <Reveal>
           <div>

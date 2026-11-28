@@ -8,7 +8,8 @@ import { getGoal } from "@/lib/data/goals";
 import { getCategory } from "@/lib/data/categories";
 import type { PlanAnswers } from "@/lib/data/types";
 import type { AssistantContext } from "@/lib/ai";
-import { generateRecommendations, buildSystemSummary } from "@/lib/data/recommend";
+import { generateRecommendations, buildSystemSummary, SWAP_PREFIX } from "@/lib/data/recommend";
+import { BuildToolbar, decodePlan, encodePlan } from "./build-toolbar";
 import { useAiUi, useSetAiContext } from "@/lib/ai/ui-context";
 import { GoalGrid } from "./goal-grid";
 import { DescribeYourBuild } from "./describe-input";
@@ -26,13 +27,17 @@ type Phase = "goal" | "questions" | "loading" | "results";
 export function PlanExperience() {
   const searchParams = useSearchParams();
   const initialGoal = searchParams.get("goal");
-
-  const [goalId, setGoalId] = React.useState<string | null>(
-    initialGoal && getGoal(initialGoal) ? initialGoal : null,
+  const validInitialGoal = initialGoal && getGoal(initialGoal) ? initialGoal : null;
+  // A shared/bookmarked build: /plan?goal=gaming&b=<encoded answers> opens straight to the results.
+  const sharedAnswers = React.useMemo(
+    () => (validInitialGoal && typeof window !== "undefined" ? decodePlan(searchParams.get("b")) : null),
+    [validInitialGoal, searchParams],
   );
-  const [phase, setPhase] = React.useState<Phase>(initialGoal && getGoal(initialGoal) ? "questions" : "goal");
+
+  const [goalId, setGoalId] = React.useState<string | null>(validInitialGoal);
+  const [phase, setPhase] = React.useState<Phase>(sharedAnswers ? "results" : validInitialGoal ? "questions" : "goal");
   const [step, setStep] = React.useState(0);
-  const [answers, setAnswers] = React.useState<PlanAnswers>({});
+  const [answers, setAnswers] = React.useState<PlanAnswers>(sharedAnswers ?? {});
   const { setOpen: setAiOpen } = useAiUi();
 
   const goal = goalId ? getGoal(goalId) : null;
@@ -49,7 +54,11 @@ export function PlanExperience() {
 
   function selectGoal(id: string, initialAnswers: PlanAnswers = {}) {
     setGoalId(id);
-    setStep(0);
+    // Skip ahead past anything the quick-start box already answered — the
+    // user can still step Back to review or change those answers.
+    const qs = getGoal(id)?.questions ?? [];
+    const firstOpen = qs.findIndex((q) => initialAnswers[q.id] === undefined);
+    setStep(firstOpen === -1 ? Math.max(0, qs.length - 1) : firstOpen);
     setAnswers(initialAnswers);
     setPhase("questions");
   }
@@ -81,6 +90,16 @@ export function PlanExperience() {
     setStep(0);
   }
 
+  // Keep the URL in sync with the results so refresh, back/forward and "Share build" all reopen this exact build.
+  const shareQuery = phase === "results" && goalId ? `?goal=${goalId}&b=${encodePlan(answers)}` : null;
+  React.useEffect(() => {
+    if (!shareQuery) return;
+    window.history.replaceState(null, "", `/plan${shareQuery}`);
+  }, [shareQuery]);
+  React.useEffect(() => {
+    if (phase === "goal" && window.location.search) window.history.replaceState(null, "", "/plan");
+  }, [phase]);
+
   const recommendations = React.useMemo(() => {
     if (phase !== "results" || !goalId) return [];
     return generateRecommendations(goalId, answers);
@@ -110,7 +129,7 @@ export function PlanExperience() {
           </div>
 
           <div className="mt-10">
-            <DescribeYourBuild onMatched={selectGoal} />
+            <DescribeYourBuild onMatched={selectGoal} initialText={searchParams.get("q") ?? ""} />
           </div>
 
           <div className="mt-14 flex items-center gap-4">
@@ -146,7 +165,7 @@ export function PlanExperience() {
                     style={{
                       transform: `scaleX(${i < step ? 1 : i === step ? 1 : 0})`,
                       transformOrigin: "left",
-                      boxShadow: i === step ? "0 0 10px rgba(76,141,255,0.5)" : undefined,
+                      boxShadow: i === step ? "0 0 10px var(--color-accent-border)" : undefined,
                     }}
                   />
                 </div>
@@ -243,7 +262,21 @@ export function PlanExperience() {
               </p>
             </div>
           ) : (
-            systemSummary && <SystemSummary summary={systemSummary} />
+            <>
+              <BuildToolbar
+                budget={typeof answers.budget === "number" ? answers.budget : 1500}
+                total={recommendations.reduce((s, r) => s + r.product.priceUSD, 0)}
+                hasBudget={goal.questions.some((q) => q.id === "budget")}
+                shareUrl={typeof window !== "undefined" && shareQuery ? `${window.location.origin}/plan${shareQuery}` : ""}
+                onBudgetCommit={(budget) =>
+                  setAnswers((a) => ({
+                    ...Object.fromEntries(Object.entries(a).filter(([k]) => !k.startsWith(SWAP_PREFIX))),
+                    budget,
+                  }))
+                }
+              />
+              {systemSummary && <SystemSummary summary={systemSummary} />}
+            </>
           )}
 
           {recommendations.length > 0 && (

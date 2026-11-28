@@ -16,7 +16,7 @@ export function RecommendationSection() {
   if (!product) return null;
 
   return (
-    <section className="relative divider-fade-top bg-canvas-raised py-28 md:py-40">
+    <section className="relative divider-fade-top bg-canvas-raised py-20 md:py-28">
       <div className="container-page">
         <Reveal>
           <div className="max-w-2xl">

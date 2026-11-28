@@ -2,8 +2,8 @@
 
 import * as React from "react";
 import dynamic from "next/dynamic";
-import { ArrowRight, ChevronDown } from "lucide-react";
-import { LinkButton } from "@/components/ui/button";
+import { ChevronDown } from "lucide-react";
+import { HeroPrompt } from "./hero-prompt";
 import { Eyebrow } from "@/components/ui/tag";
 import { use3DCapability } from "@/hooks/use-3d-capability";
 import { HardwareSystemFallback } from "@/components/three/hardware-system-fallback";
@@ -64,7 +64,7 @@ export function HeroExperience() {
   const captionY = mapRange(progress, 0.46, 0.6, 16, 0);
 
   return (
-    <section ref={wrapperRef} className="relative" style={{ height: capable ? "170vh" : "auto" }}>
+    <section ref={wrapperRef} data-theme="dark" className="relative bg-canvas" style={{ height: capable ? "150vh" : "auto" }}>
       <div className={capable ? "sticky top-0 h-screen overflow-hidden" : "relative overflow-hidden"}>
         {capable && <div className="bg-grid-pattern -z-20" />}
 
@@ -72,7 +72,7 @@ export function HeroExperience() {
           {capable ? (
             <HeroCanvas explode={explode} hovered={hovered} onHover={setHovered} />
           ) : (
-            <div className="h-full w-full bg-[radial-gradient(ellipse_at_60%_35%,rgba(76,141,255,0.1),transparent_60%)]" />
+            <div className="h-full w-full bg-[radial-gradient(ellipse_at_60%_35%,var(--color-accent-dim),transparent_60%)]" />
           )}
         </div>
 
@@ -83,7 +83,7 @@ export function HeroExperience() {
             className="pointer-events-none absolute inset-y-0 left-0 -z-[5] w-full lg:w-[52%]"
             style={{
               background:
-                "linear-gradient(105deg, rgba(8,9,11,0.94) 0%, rgba(8,9,11,0.75) 45%, rgba(8,9,11,0) 85%)",
+                "linear-gradient(105deg, color-mix(in srgb, var(--color-canvas) 94%, transparent) 0%, color-mix(in srgb, var(--color-canvas) 75%, transparent) 45%, transparent 85%)",
             }}
           />
         )}
@@ -96,22 +96,15 @@ export function HeroExperience() {
             className="max-w-xl"
           >
             <Eyebrow>Hardware planning, made understandable</Eyebrow>
-            <h1 className="mt-5 text-balance text-[2.6rem] font-semibold leading-[1.05] tracking-[-0.02em] text-text sm:text-6xl lg:text-[3.75rem] xl:text-[4.5rem]">
-              Hardware, made understandable.
+            <h1 className="mt-5 text-balance text-[2.6rem] font-semibold leading-[1.04] tracking-[-0.025em] text-text sm:text-6xl lg:text-[3.75rem] xl:text-[4.25rem]">
+              Know exactly what to buy<span className="text-accent">.</span>
+              <span className="block text-text-muted">And why.</span>
             </h1>
             <p className="mt-6 max-w-lg text-balance text-lg leading-relaxed text-text-muted">
-              Tell HardwareNeeds what you&apos;re trying to accomplish. We&apos;ll help you figure out the
-              hardware you need, how it works together, and why.
+              Say what you&apos;ll use it for. Get a complete, compatible parts list that fits your
+              budget — with the reasoning behind every pick.
             </p>
-            <div className="mt-9 flex flex-wrap items-center gap-4">
-              <LinkButton href="/plan" size="lg">
-                Plan Your Hardware
-                <ArrowRight className="h-4 w-4" />
-              </LinkButton>
-              <LinkButton href="/hardware" variant="secondary" size="lg">
-                Explore Hardware
-              </LinkButton>
-            </div>
+            <HeroPrompt />
 
             {!capable && (
               <div className="mt-14">
@@ -138,7 +131,7 @@ export function HeroExperience() {
                 className="absolute inset-x-0 bottom-0 -z-10 h-56"
                 style={{
                   background:
-                    "radial-gradient(ellipse 60% 100% at 50% 100%, rgba(8,9,11,0.92), transparent 75%)",
+                    "radial-gradient(ellipse 60% 100% at 50% 100%, color-mix(in srgb, var(--color-canvas) 92%, transparent), transparent 75%)",
                 }}
               />
               <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-accent">

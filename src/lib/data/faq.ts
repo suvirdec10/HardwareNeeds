@@ -44,7 +44,7 @@ export const faqEntries: FaqEntry[] = [
     answer: [
       "Yes, in a specific way: AI helps interpret what you're trying to accomplish, understand natural-language requests, compare tradeoffs, and explain recommendations in plain language.",
       "AI does not invent specifications. Hardware facts always come from the structured HardwareNeeds catalog and compatibility system — AI reasons over that trusted data, it doesn't replace it.",
-      "Right now, that layer is a deterministic assistant built on the real recommendation engine, not a live language model — see the assistant panel on the Plan page for details.",
+      "If the site has a language model connected, it phrases answers more naturally. Without one, a built-in assistant answers from the same recommendation engine. Either way, only the engine ever picks or changes parts.",
     ],
   },
   {
@@ -101,10 +101,32 @@ export const faqEntries: FaqEntry[] = [
     ],
   },
   {
+    id: "budget",
+    question: "Will my build actually stay within my budget?",
+    answer: [
+      "Yes, as closely as the catalog allows. After picking parts for your workload, HardwareNeeds steps the least important parts down until the build fits, then spends any money left over on the parts that matter most for what you're doing (for example, the GPU for gaming or the CPU for programming).",
+      "Some answers set a minimum. A 1440p or 4K gaming build needs a capable GPU and monitor no matter what, so a very low budget for a demanding goal may come out a little over. The results page always shows how far over or under you are, and you can drag the budget slider to see the build change instantly.",
+    ],
+  },
+  {
+    id: "share-build",
+    question: "Can I save or share a build?",
+    answer: [
+      "Every recommendation has its own link. Use \"Share build\" on the results page to copy it, or just bookmark the page. Opening the link brings back the exact same build, including any parts you swapped with the AI assistant.",
+    ],
+  },
+  {
+    id: "change-build",
+    question: "Can I change parts after I get a recommendation?",
+    answer: [
+      "Yes. Ask the AI assistant things like \"Can I save $200?\", \"Can I use AMD instead?\", \"I need more VRAM\" or \"What if my budget is $2,000?\", and it updates the build on the page for you, using only real parts from the catalog.",
+    ],
+  },
+  {
     id: "get-started",
     question: "How do I get started?",
     answer: [
-      "Click \"Plan Your Hardware.\" You'll describe what you want to accomplish, select your goals, budget, and requirements, and get hardware recommendations with the reasoning behind each one.",
+      "Type what you'll use it for on the homepage (e.g. \"1440p gaming for about $1,500\") or click \"Plan Your Hardware.\" HardwareNeeds fills in what it understood, asks only the questions it still needs, and gives you a complete parts list with the reasoning behind each pick.",
     ],
   },
 ];

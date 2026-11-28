@@ -106,7 +106,7 @@ export function HardwareExplorer() {
                 key={t}
                 onClick={() => setTier(t)}
                 className={`flex-1 rounded px-2 py-1.5 text-[12.5px] font-medium capitalize transition-colors ${
-                  tier === t ? "bg-accent text-[#04070d]" : "text-text-muted hover:text-text"
+                  tier === t ? "bg-accent text-on-accent" : "text-text-muted hover:text-text"
                 }`}
               >
                 {t === "all" ? "Any tier" : t}
