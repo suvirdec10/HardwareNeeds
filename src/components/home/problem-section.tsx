@@ -3,7 +3,7 @@ import { Reveal } from "@/components/ui/reveal";
 
 export function ProblemSection() {
   return (
-    <section className="relative divider-fade-top py-28 md:py-40">
+    <section className="relative divider-fade-top py-20 md:py-28">
       <div className="container-page">
         <Reveal>
           <Eyebrow>The problem</Eyebrow>

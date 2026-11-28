@@ -40,9 +40,84 @@
   --color-danger: #f0645a;
   --color-danger-dim: rgba(240, 100, 90, 0.12);
 
+  /* Text/icons placed on a solid accent fill */
+  --color-on-accent: #04070d;
+
+  /* Hairlines for decorative grids */
+  --color-grid-line: rgba(255, 255, 255, 0.05);
+
   /* Motion */
   --ease-premium: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ---------------------------------------------------------------------- */
+/* Light theme — opt-in via the navbar toggle (stored per browser).        */
+/* Any subtree can force a theme with data-theme="dark" | "light", which   */
+/* is how the cinematic 3D hero stays dark in light mode.                  */
+/* ---------------------------------------------------------------------- */
+
+:root[data-theme="light"],
+[data-theme="light"] {
+  color-scheme: light;
+
+  --color-canvas: #f7f8fa;
+  --color-canvas-raised: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-2: #f1f3f6;
+  --color-surface-3: #e5e8ee;
+
+  --color-border: rgba(15, 23, 42, 0.1);
+  --color-border-strong: rgba(15, 23, 42, 0.18);
+  --color-border-faint: rgba(15, 23, 42, 0.06);
+
+  --color-text: #0f172a;
+  --color-text-muted: #475569;
+  --color-text-faint: #7b8494;
+
+  --color-accent: #2563eb;
+  --color-accent-strong: #1d4ed8;
+  --color-accent-dim: rgba(37, 99, 235, 0.09);
+  --color-accent-border: rgba(37, 99, 235, 0.35);
+
+  --color-success: #059669;
+  --color-success-dim: rgba(5, 150, 105, 0.1);
+  --color-warning: #b45309;
+  --color-warning-dim: rgba(180, 83, 9, 0.1);
+  --color-danger: #dc2626;
+  --color-danger-dim: rgba(220, 38, 38, 0.08);
+
+  --color-on-accent: #ffffff;
+  --color-grid-line: rgba(15, 23, 42, 0.06);
+}
+
+/* Re-assert the dark palette for subtrees that must stay dark inside light mode. */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-canvas: #08090b;
+  --color-canvas-raised: #0c0d10;
+  --color-surface: #101216;
+  --color-surface-2: #16181d;
+  --color-surface-3: #1c1f25;
+  --color-border: rgba(255, 255, 255, 0.08);
+  --color-border-strong: rgba(255, 255, 255, 0.14);
+  --color-border-faint: rgba(255, 255, 255, 0.05);
+  --color-text: #f3f4f6;
+  --color-text-muted: #9aa0ab;
+  --color-text-faint: #5b616c;
+  --color-accent: #4c8dff;
+  --color-accent-strong: #6ba1ff;
+  --color-accent-dim: rgba(76, 141, 255, 0.12);
+  --color-accent-border: rgba(76, 141, 255, 0.35);
+  --color-success: #34d399;
+  --color-success-dim: rgba(52, 211, 153, 0.12);
+  --color-warning: #f0a545;
+  --color-warning-dim: rgba(240, 165, 69, 0.12);
+  --color-danger: #f0645a;
+  --color-danger-dim: rgba(240, 100, 90, 0.12);
+  --color-on-accent: #04070d;
+  --color-grid-line: rgba(255, 255, 255, 0.05);
+  color: var(--color-text);
 }
 
 @theme inline {
@@ -71,6 +146,8 @@
   --color-warning-dim: var(--color-warning-dim);
   --color-danger: var(--color-danger);
   --color-danger-dim: var(--color-danger-dim);
+
+  --color-on-accent: var(--color-on-accent);
 
   --font-sans: var(--font-inter);
   --font-mono: var(--font-mono-tech);
@@ -168,6 +245,15 @@
     scroll-behavior: smooth;
   }
 
+  /* Smooth the switch when the user flips the theme toggle (not on first paint). */
+  html.theme-transition,
+  html.theme-transition * {
+    transition:
+      background-color 0.3s var(--ease-out-soft),
+      border-color 0.3s var(--ease-out-soft),
+      color 0.2s var(--ease-out-soft) !important;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto;
@@ -261,8 +347,8 @@
     inset: 0;
     pointer-events: none;
     background-image:
-      linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+      linear-gradient(to right, var(--color-grid-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--color-grid-line) 1px, transparent 1px);
     background-size: 72px 72px;
     mask-image: radial-gradient(ellipse 75% 65% at 62% 40%, black 15%, transparent 72%);
     -webkit-mask-image: radial-gradient(ellipse 75% 65% at 62% 40%, black 15%, transparent 72%);

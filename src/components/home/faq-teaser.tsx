@@ -13,7 +13,7 @@ export function FaqTeaser() {
     .filter((f): f is NonNullable<typeof f> => Boolean(f));
 
   return (
-    <section className="relative divider-fade-top py-28 md:py-40">
+    <section className="relative divider-fade-top py-20 md:py-28">
       <div className="container-page grid gap-14 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
         <Reveal>
           <div>

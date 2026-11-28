@@ -417,6 +417,172 @@ function generateNetworkingRecommendations(answers: PlanAnswers): Recommendation
   return results;
 }
 
+// ---------------------------------------------------------------------------
+// Budget fitting
+// ---------------------------------------------------------------------------
+
+/** Answer keys of the form "swap:<categoryId>" pin a specific product (set by the AI assistant or a shared link). */
+export const SWAP_PREFIX = "swap:";
+
+const num = (p: HardwareProduct | undefined, label: string) => {
+  const m = specValue(p, label)?.match(/(\d+(?:,\d{3})*)/);
+  return m ? Number(m[1].replace(/,/g, "")) : undefined;
+};
+
+/** Hard rules a build must satisfy no matter how the budget pass shuffles parts. */
+function buildIsValid(chosen: Map<string, HardwareProduct>): boolean {
+  const cpu = chosen.get("cpu");
+  const board = chosen.get("motherboard");
+  const gpu = chosen.get("gpu");
+  const psu = chosen.get("psu");
+  const cooler = chosen.get("cooler");
+  if (cpu && board) {
+    const a = specValue(cpu, "socket");
+    const b = specValue(board, "socket");
+    if (a && b && a !== b) return false;
+  }
+  if (gpu && psu) {
+    const need = num(gpu, "recommended psu");
+    const have = num(psu, "wattage");
+    if (need && have && have < need) return false;
+  }
+  // Hot CPUs need more than an entry-level cooler.
+  if (cpu && cooler && (cpu.powerConsumptionW ?? 0) > 150 && cooler.tier === "essential") return false;
+  return true;
+}
+
+/** Same-kind options for a slot (an SSD only steps to another SSD, desktop RAM to desktop RAM). */
+function siblingsOf(product: HardwareProduct): HardwareProduct[] {
+  return productsByCategory(product.categoryId)
+    .filter((p) => !product.subcategory || p.subcategory === product.subcategory)
+    .sort((a, b) => a.priceUSD - b.priceUSD);
+}
+
+const totalPrice = (chosen: Map<string, HardwareProduct>) => [...chosen.values()].reduce((s, p) => s + p.priceUSD, 0);
+
+/**
+ * One price step up or down for a category. A CPU step brings a matching
+ * motherboard along when the build has one, so sockets always line up.
+ */
+const relatedUseCases: Record<string, string[]> = {
+  workstation: ["workstation", "video-editing", "3d-rendering", "data-science", "programming", "ai-ml"],
+  "ai-ml": ["ai-ml", "llm-inference", "data-science"],
+  "home-server": ["home-server", "server", "nas", "virtualization"],
+  "content-creation": ["content-creation", "video-editing", "streaming"],
+};
+
+/** Whether spending more on this product actually helps the goal (no 64 GB of RAM for a pure gaming build). */
+function servesGoal(product: HardwareProduct, goalId?: string): boolean {
+  if (!goalId || goalId === "custom-setup" || !product.useCases?.length) return true;
+  const wanted = relatedUseCases[goalId] ?? [goalId];
+  return product.useCases.some((u) => wanted.includes(u));
+}
+
+function stepCandidates(
+  chosen: Map<string, HardwareProduct>,
+  categoryId: string,
+  dir: 1 | -1,
+  floors: Map<string, number> = new Map(),
+  goalId?: string,
+): Map<string, HardwareProduct>[] {
+  const current = chosen.get(categoryId);
+  if (!current) return [];
+  const sibs = siblingsOf(current).filter((p) => p.id === current.id || servesGoal(p, goalId));
+  const idx = sibs.findIndex((p) => p.id === current.id);
+  const options = dir === 1 ? sibs.slice(idx + 1) : sibs.slice(0, idx).reverse();
+  const out: Map<string, HardwareProduct>[] = [];
+  for (const option of options) {
+    // Never step below a tier the user's answers explicitly called for (e.g. a 1440p monitor for 1440p gaming).
+    if (dir === -1 && tierOrder.indexOf(option.tier) < (floors.get(categoryId) ?? 0)) break;
+    const next = new Map(chosen);
+    next.set(categoryId, option);
+    if (categoryId === "cpu" && next.has("motherboard")) {
+      const socket = specValue(option, "socket");
+      const boards = productsByCategory("motherboard").filter((b) => specValue(b, "socket") === socket);
+      const board = boards.sort((a, b) => Math.abs(tierOrder.indexOf(a.tier) - tierOrder.indexOf(option.tier)) - Math.abs(tierOrder.indexOf(b.tier) - tierOrder.indexOf(option.tier)))[0];
+      if (!board) continue;
+      next.set("motherboard", board);
+    }
+    // A bigger GPU may need a bigger PSU — bring the cheapest one that works along with it.
+    if (categoryId === "gpu" && next.has("psu") && !buildIsValid(next)) {
+      const psu = productsByCategory("psu")
+        .sort((a, b) => a.priceUSD - b.priceUSD)
+        .find((p) => buildIsValid(new Map(next).set("psu", p)));
+      if (psu) next.set("psu", psu);
+    }
+    if (categoryId === "cpu" && next.has("cooler") && !buildIsValid(next)) {
+      const cooler = productsByCategory("cooler")
+        .sort((a, b) => a.priceUSD - b.priceUSD)
+        .find((c) => buildIsValid(new Map(next).set("cooler", c)));
+      if (cooler) next.set("cooler", cooler);
+    }
+    if (buildIsValid(next)) out.push(next);
+    break; // only the nearest valid step
+  }
+  return out;
+}
+
+/**
+ * Nudges the tier-based picks so the build actually respects the budget:
+ * steps the least important parts down until it fits, then spends leftover
+ * money on the most important parts first. "Importance" is the goal's own
+ * focusCategories order (e.g. GPU first for gaming, CPU first for programming).
+ */
+function fitToBudget(
+  goal: Goal,
+  chosen: Map<string, HardwareProduct>,
+  budget: number,
+  preference: string,
+  floors: Map<string, number>,
+) {
+  const priority = goal.focusCategories.filter((c) => chosen.has(c) && c !== "motherboard");
+  const ceiling = budget * 1.03;
+
+  // Downgrade pass — least important first, but never the #1 priority until everything else is exhausted.
+  for (let guard = 0; guard < 40 && totalPrice(chosen) > ceiling; guard++) {
+    let applied = false;
+    for (const cat of [...priority].reverse()) {
+      const [next] = stepCandidates(chosen, cat, -1, floors, goal.id);
+      if (next && totalPrice(next) < totalPrice(chosen)) {
+        chosen.clear();
+        next.forEach((v, k) => chosen.set(k, v));
+        applied = true;
+        break;
+      }
+    }
+    if (!applied) break;
+  }
+
+  // Upgrade pass — most important first. "Best value" leaves some money on the table on purpose.
+  // Right-size the PSU and cooler: the cheapest option that still passes every rule.
+  // The budget pass above can leave them oversized after a GPU/CPU stepped down.
+  for (const cat of ["psu", "cooler"]) {
+    if (!chosen.has(cat)) continue;
+    const fit = productsByCategory(cat)
+      .sort((a, b) => a.priceUSD - b.priceUSD)
+      .find((p) => buildIsValid(new Map(chosen).set(cat, p)));
+    if (fit) chosen.set(cat, fit);
+  }
+
+  // Support parts (PSU, cooler, case) are never upgraded for their own sake — they only
+  // step up when a bigger CPU/GPU requires it (handled inside stepCandidates).
+  const supportParts = new Set(["psu", "cooler", "case", "case-fans", "motherboard"]);
+  const target = preference === "value" ? budget * 0.9 : budget;
+  for (let guard = 0; guard < 40; guard++) {
+    let applied = false;
+    for (const cat of priority.filter((c) => !supportParts.has(c))) {
+      const [next] = stepCandidates(chosen, cat, 1, floors, goal.id);
+      if (next && totalPrice(next) <= target) {
+        chosen.clear();
+        next.forEach((v, k) => chosen.set(k, v));
+        applied = true;
+        break;
+      }
+    }
+    if (!applied) break;
+  }
+}
+
 export function generateRecommendations(goalId: string, answers: PlanAnswers): Recommendation[] {
   const goal = getGoal(goalId);
   if (!goal) return [];
@@ -424,8 +590,6 @@ export function generateRecommendations(goalId: string, answers: PlanAnswers): R
   if (goalId === "networking") return generateNetworkingRecommendations(answers);
 
   const base = baseTier(answers);
-  const results: Recommendation[] = [];
-  const picks = new Map<string, { name: string; specs: { label: string; value: string }[] }>();
 
   // Resolve in an order that lets later reasoning reference earlier picks.
   const order = ["cpu", "gpu", "ram", "storage", "motherboard", "cooler", "psu", "case", "monitor"];
@@ -434,22 +598,67 @@ export function generateRecommendations(goalId: string, answers: PlanAnswers): R
     ...goal.focusCategories.filter((c) => !order.includes(c)),
   ];
 
+  // 1. Tier-based first pass.
+  const chosen = new Map<string, HardwareProduct>();
+  const floors = new Map<string, number>();
   for (const categoryId of orderedCategories) {
     const tier = categoryOverride(goal.id, categoryId, answers, base);
+    // The tier an answer demands regardless of budget (e.g. 1440p needs at least a mid-range GPU and a QHD monitor).
+    // Refresh rate is a preference, not a requirement, so it nudges the first pass but never sets a floor.
+    const floor = tierOrder.indexOf(categoryOverride(goal.id, categoryId, { ...answers, refreshRate: "" }, "essential"));
+    if (floor > 0) floors.set(categoryId, floor);
     const product = pickByTier(categoryId, tier);
+    if (product) chosen.set(categoryId, product);
+  }
+
+  // 2. Make the total actually track the budget.
+  if (typeof answers.budget === "number" && goal.questions.some((q) => q.id === "budget")) {
+    fitToBudget(goal, chosen, answers.budget, asString(answers.performancePreference), floors);
+  }
+
+  // 3. Explicit swaps (from the assistant or a shared link) always win.
+  const swappedFrom = new Map<string, HardwareProduct>();
+  for (const [key, value] of Object.entries(answers)) {
+    if (!key.startsWith(SWAP_PREFIX) || typeof value !== "string") continue;
+    const categoryId = key.slice(SWAP_PREFIX.length);
+    const product = productsByCategory(categoryId).find((p) => p.slug === value || p.id === value);
+    const previous = chosen.get(categoryId);
+    if (product && previous) {
+      if (previous.id !== product.id) swappedFrom.set(categoryId, previous);
+      chosen.set(categoryId, product);
+    }
+  }
+
+  // 4. Explain every final pick.
+  const results: Recommendation[] = [];
+  const picks = new Map<string, { name: string; specs: { label: string; value: string }[] }>();
+  for (const categoryId of orderedCategories) {
+    const product = chosen.get(categoryId);
     if (!product) continue;
     picks.set(categoryId, { name: product.name, specs: product.specs });
+    const tier = product.tier;
 
     const alternatives = productsByCategory(categoryId).filter((p) => p.id !== product.id);
     const alternative =
-      alternatives.find((p) => p.tier === tierOrder[Math.min(2, tierOrder.indexOf(tier) + 1)]) ?? alternatives[0];
+      swappedFrom.get(categoryId) ??
+      alternatives.find((p) => p.tier === tierOrder[Math.min(2, tierOrder.indexOf(tier) + 1)]) ??
+      alternatives[0];
     const tradeoffInfo = tradeoffFor(product, alternative, categoryId);
+
+    const reasoning = reasoningFor(goal, categoryId, answers, picks, product);
+    const prev = swappedFrom.get(categoryId);
+    if (prev) {
+      const diff = product.priceUSD - prev.priceUSD;
+      reasoning.unshift(
+        `You swapped this in for ${prev.brand} ${prev.name} (${diff >= 0 ? "+" : "−"}$${Math.abs(diff).toLocaleString("en-US")}).`,
+      );
+    }
 
     results.push({
       categoryId,
       product,
       role: roleLabel(categoryId),
-      reasoning: reasoningFor(goal, categoryId, answers, picks, product),
+      reasoning,
       score: scoreFor(goal, categoryId, product, tierOrder.indexOf(base), tierOrder.indexOf(tier)),
       whyNotAlternative: tradeoffInfo?.whyNotAlternative,
       tradeoff: tradeoffInfo?.tradeoff,

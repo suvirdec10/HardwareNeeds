@@ -7,6 +7,7 @@ import { Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LinkButton } from "@/components/ui/button";
 import { LogoMarkTile } from "@/components/brand/logo";
+import { ThemeToggle } from "./theme-toggle";
 
 const navItems = [
   { href: "/", label: "Home" },
@@ -29,15 +30,21 @@ export function Navbar() {
     setMobileOpen(false);
   }
 
+  // The homepage hero is always dark (even in light mode), so the bar stays dark while it's over it.
+  const [overHero, setOverHero] = React.useState(pathname === "/");
   React.useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
+    const onScroll = () => {
+      setScrolled(window.scrollY > 24);
+      setOverHero(pathname === "/" && window.scrollY < window.innerHeight * 1.15);
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  }, [pathname]);
 
   return (
     <header
+      data-theme={overHero && !mobileOpen ? "dark" : undefined}
       className={cn(
         "fixed inset-x-0 top-0 z-50 transition-all duration-300",
         scrolled ? "border-b border-border bg-canvas/80 backdrop-blur-md" : "border-b border-transparent",
@@ -73,14 +80,17 @@ export function Navbar() {
           })}
         </nav>
 
-        <div className="hidden lg:block">
+        <div className="hidden items-center gap-3 lg:flex">
+          <ThemeToggle />
           <LinkButton href="/plan" size="sm">
             Plan Your Hardware
           </LinkButton>
         </div>
 
-        <button
-          className="flex h-11 w-11 items-center justify-center rounded-md border border-border text-text transition-colors hover:border-border-strong lg:hidden"
+        <div className="flex items-center gap-2 lg:hidden">
+        <ThemeToggle className="h-11 w-11" />
+          <button
+          className="flex h-11 w-11 items-center justify-center rounded-md border border-border text-text transition-colors hover:border-border-strong"
           onClick={() => setMobileOpen((v) => !v)}
           aria-label="Toggle menu"
           aria-expanded={mobileOpen}
@@ -92,6 +102,7 @@ export function Navbar() {
             {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </span>
         </button>
+        </div>
       </div>
 
       <div

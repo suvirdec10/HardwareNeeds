@@ -21,8 +21,12 @@ import type { HardwareProduct, PlanAnswers, Recommendation } from "@/lib/data/ty
 export interface WorkloadProfile {
   /** Best-guess matching Goal id from src/lib/data/goals.ts, if any. */
   goalId?: string;
+  /** Other goals that also scored meaningfully (secondary workloads), best first. */
+  alternativeGoalIds: string[];
   /** Parsed budget in USD, if a dollar amount was mentioned. */
   budget?: number;
+  /** Planner answers the interpreter was confident enough to pre-fill for `goalId`. */
+  answers: PlanAnswers;
   /** Workload/use-case keywords recognized in the text (e.g. "gaming", "ai-ml"). */
   workloadKeywords: string[];
   /** The original text, unmodified. */

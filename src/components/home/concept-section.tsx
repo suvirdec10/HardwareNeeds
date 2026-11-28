@@ -13,7 +13,7 @@ const steps = [
 
 export function ConceptSection() {
   return (
-    <section className="relative divider-fade-top py-28 md:py-40">
+    <section className="relative divider-fade-top py-20 md:py-28">
       <div className="container-page">
         <Reveal>
           <div className="max-w-2xl">

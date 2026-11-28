@@ -46,9 +46,67 @@ const titleByKind: Record<string, { title: string; subtitle: string }> = {
   compatibility: { title: "Ask about this pairing", subtitle: "Knows the compatibility rule in question" },
 };
 
+/** Minimal, safe formatting for assistant replies: paragraphs, "•" bullet lists and **bold**. No HTML injection. */
+function FormattedMessage({ text }: { text: string }) {
+  const inline = (line: string) =>
+    line.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
+      part.startsWith("**") && part.endsWith("**") ? (
+        <strong key={i} className="font-semibold text-text">
+          {part.slice(2, -2)}
+        </strong>
+      ) : (
+        <React.Fragment key={i}>{part}</React.Fragment>
+      ),
+    );
+  const blocks = text.split(/\n{2,}/);
+  return (
+    <div className="space-y-2.5">
+      {blocks.map((block, bi) => {
+        const lines = block.split("\n").filter((l) => l.trim());
+        const isList = lines.length > 0 && lines.every((l) => /^\s*(•|-|\*|✓|✗)\s/.test(l));
+        if (isList) {
+          return (
+            <ul key={bi} className="space-y-1.5">
+              {lines.map((l, li) => {
+                const marker = l.trim()[0];
+                return (
+                  <li key={li} className="flex gap-2">
+                    <span
+                      className={cn(
+                        "mt-[0.15rem] shrink-0 text-[12px]",
+                        marker === "✓" ? "text-success" : marker === "✗" ? "text-danger" : "text-accent",
+                      )}
+                      aria-hidden
+                    >
+                      {marker === "✓" || marker === "✗" ? marker : "•"}
+                    </span>
+                    <span>{inline(l.trim().replace(/^(•|-|\*|✓|✗)\s/, ""))}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          );
+        }
+        return (
+          <p key={bi}>
+            {lines.map((l, li) => (
+              <React.Fragment key={li}>
+                {li > 0 && <br />}
+                {inline(l)}
+              </React.Fragment>
+            ))}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
+type ChatMessage = AiMessage & { updatedBuild?: boolean };
+
 export function AiChatPanel() {
   const { open, setOpen, context, contextKey, onUpdate, pendingQuestion, clearPendingQuestion } = useAiUi();
-  const [historyByKey, setHistoryByKey] = React.useState<Record<string, AiMessage[]>>({});
+  const [historyByKey, setHistoryByKey] = React.useState<Record<string, ChatMessage[]>>({});
   const [input, setInput] = React.useState("");
   const [pending, setPending] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -68,16 +126,23 @@ export function AiChatPanel() {
     if (!text || pending) return;
     setInput("");
     setError(null);
-    const userMessage: AiMessage = { role: "user", content: text };
+    const userMessage: ChatMessage = { role: "user", content: text };
     const nextHistory = [...history, userMessage];
     setHistoryByKey((h) => ({ ...h, [contextKey]: nextHistory }));
     setPending(true);
 
     try {
-      const response = await getAiProvider().ask(context, text, history);
+      const response = await getAiProvider().ask(
+        context,
+        text,
+        history.map(({ role, content }) => ({ role, content })),
+      );
       setHistoryByKey((h) => ({
         ...h,
-        [contextKey]: [...(h[contextKey] ?? nextHistory), { role: "assistant", content: response.message }],
+        [contextKey]: [
+          ...(h[contextKey] ?? nextHistory),
+          { role: "assistant", content: response.message, updatedBuild: !!response.updatedRecommendations },
+        ],
       }));
       if (response.updatedRecommendations) {
         onUpdate?.(response.updatedRecommendations, response.updatedAnswers ?? (context.kind === "plan" ? context.answers : {}));
@@ -144,11 +209,16 @@ export function AiChatPanel() {
                 <div
                   className={
                     m.role === "user"
-                      ? "max-w-[85%] rounded-lg rounded-br-sm bg-accent px-3.5 py-2.5 text-[13.5px] text-[#04070d]"
-                      : "max-w-[85%] rounded-lg rounded-bl-sm border border-border bg-surface px-3.5 py-2.5 text-[13.5px] leading-relaxed text-text-muted"
+                      ? "max-w-[85%] rounded-lg rounded-br-sm bg-accent px-3.5 py-2.5 text-[13.5px] text-on-accent"
+                      : "max-w-[90%] rounded-lg rounded-bl-sm border border-border bg-surface px-3.5 py-2.5 text-[13.5px] leading-relaxed text-text-muted"
                   }
                 >
-                  {m.content}
+                  {m.role === "assistant" ? <FormattedMessage text={m.content} /> : m.content}
+                  {m.updatedBuild && (
+                    <span className="mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-success/30 bg-success-dim px-2 py-0.5 text-[11px] font-medium text-success">
+                      <Sparkles className="h-3 w-3" /> Your build was updated
+                    </span>
+                  )}
                 </div>
               </div>
             ))}
@@ -206,7 +276,7 @@ export function AiChatPanel() {
               type="submit"
               disabled={pending || !input.trim()}
               className={cn(
-                "flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-accent text-[#04070d] transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-40",
+                "flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-accent text-on-accent transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-40",
               )}
               aria-label="Send"
             >

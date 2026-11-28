@@ -93,11 +93,18 @@ export function useAiUi() {
 export function useSetAiContext(context: AssistantContext, onUpdate?: OnUpdate) {
   const { registerContext, resetContext } = useAiUi();
   const key = keyFor(context);
+  // The chat-history key above stays stable while a plan is being tweaked,
+  // but the AI must always see the *current* answers and parts — otherwise
+  // a second "Can I save $200?" would be computed from the original build.
+  const freshness =
+    context.kind === "plan"
+      ? `${JSON.stringify(context.answers)}|${context.recommendations.map((r) => r.product.id).join(",")}`
+      : "";
 
   React.useEffect(() => {
     registerContext(context, onUpdate);
     return resetContext;
     // Re-register only when the underlying entity changes, not on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, freshness]);
 }
