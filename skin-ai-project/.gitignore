@@ -1,6 +1,0 @@
-data/
-checkpoints/
-__pycache__/
-*.pt
-!app/model.pt
-.ipynb_checkpoints/
